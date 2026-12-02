@@ -1,0 +1,198 @@
+\documentclass[10pt,aspectratio=43]{beamer}
+
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{bm}
+\usetikzlibrary{calc} 
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=red
+}
+\usepackage{fontawesome5}
+\usepackage{ulem}
+\usepackage[dvipsnames]{xcolor}
+
+\usetheme{MyStyle}   % loads beamerthemeMyStyle.sty
+\setlength{\columnsep}{0pt}
+
+\usepackage{listings} % for code rendering
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0,0,0.7}
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{red!70!black},
+    numberstyle=\tiny\color{codegray},
+    backgroundcolor=\color{codebg},
+    numbers=left,
+    numbersep=6pt,
+    frame=single,
+    rulecolor=\color{codegray},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    columns=fullflexible,
+    keepspaces=true,
+    morekeywords={nullptr,constexpr,override,final,auto,std,size_t,uint8_t,uint16_t,uint32_t,int64_t}
+}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\title{Revisiting the decoding and \\ fixing bugs}
+\newcommand{\eventname}{AHDC calibration meeting}
+\author{Felix Touchte Codjo}
+\institute{IJCLab}
+%\date{November 4, 2026}
+\date{\today}
+
+
+\begin{document}
+
+\begin{frame}[plain] % remove header, footer, barre de navigation
+\titlepage
+\end{frame}
+
+%\begin{frame}{Outline}
+%\tableofcontents
+%\end{frame}
+
+
+\begin{frame}{Issue with non-flat baselines}
+    \begin{itemize}
+        \item In the current state of the reconstruction, we estimate the baseline using the first four samples: (s0+s1+s2+s3)/4
+        \item However, when the baseline is not flat
+            \begin{itemize}
+                \item the pedestal is slightly higher
+                \item the reconstructed time at 1/2 amplitude is shifted
+            \end{itemize}
+        \item Moreover, we can lose some hits due the existing cut and the pedestal ($0 \leq \mbox{PED} \leq 350$)
+    \end{itemize}
+    
+    \vspace{0.3cm}
+    \centering 
+    
+    \begin{minipage}{0.4\linewidth}
+        \centering
+
+        \includegraphics[width=\linewidth]{figures/missing_signal.pdf} 
+
+        {\footnotesize the missing hit is not circled in magenta}
+    \end{minipage}
+    \begin{minipage}{0.45\linewidth}
+        \includegraphics[width=\linewidth]{figures/event_display_annotated.pdf} 
+    \end{minipage}
+    
+    
+\end{frame}
+
+\begin{frame}{Non-flat baselines}
+    \begin{itemize}
+        \item The number of signals with a decreasing slope is not negligible
+    \end{itemize}
+    
+    \vspace{0.3cm}
+    \centering
+    \includegraphics[width=0.6\linewidth]{figures/hist_baseline_slope.png} 
+
+    {\footnotesize *Here the slope of the baseline is indicated in ADC per bin number}
+    
+\end{frame}
+
+\begin{frame}{Current work}
+
+    \begin{enumerate}
+        \item I find the minimum using a parabolic interpolation: it is the baseline
+        \item I subtract the baseline : we get the green curve
+        \item I determine the maximum using a parabolic interpolation
+        \item I compute the time at half amplitude
+    \end{enumerate}
+    
+    \centering
+    
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/new_baseline_small_amplitude1.pdf} 
+        \includegraphics[width=\linewidth]{figures/new_baseline_small_amplitude2.pdf} 
+
+        {\footnotesize Small}
+    \end{minipage}
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/new_baseline_medium_amplitude1.pdf} 
+        \includegraphics[width=\linewidth]{figures/new_baseline_medium_amplitude2.pdf} 
+
+        {\footnotesize Medium}
+    \end{minipage}
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/new_baseline_big_amplitude1.pdf} 
+        \includegraphics[width=\linewidth]{figures/new_baseline_big_amplitude2.pdf} 
+
+        {\footnotesize Big}
+    \end{minipage}
+
+\end{frame}
+
+\begin{frame}{Other scenarios}
+
+    % \begin{itemize}
+    %     \item Increasing baseline
+    %     \item Baseline when we have a pileup
+    % \end{itemize}
+    
+    \centering
+    
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/flat_baseline.pdf}  
+
+        {\footnotesize Flat baseline (the interpolation is still working)}
+    \end{minipage}
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/incresing_baseline.pdf} 
+
+        {\footnotesize Increasing baseline (the baseline is just the minimum ADC)}
+    \end{minipage}
+    \begin{minipage}{0.32\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/baseline_and_pileup.pdf}  
+
+        {\footnotesize Baseline when we have a pileup (to be checked)}
+    \end{minipage}
+    
+
+\end{frame}
+
+
+
+% \begin{frame}{Example}
+    
+%     \centering
+%     \includegraphics[width=0.6\linewidth]{figures/example_of_bad_reconstruted_time.pdf} 
+
+% \end{frame}
+
+% \begin{frame}{To be fixed}
+
+%     \begin{itemize}
+%         \item Faire un script pour redresser ce genre de signaux
+%     \end{itemize}
+%     \centering
+%     \includegraphics[width=0.6\linewidth]{figures/irregularity.pdf} 
+% \end{frame}
+
+\end{document}
