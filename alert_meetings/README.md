@@ -27,4 +27,6 @@
 
 - 2026/11/04 -- [Recap of the decoding, WF classification, example of hit selection](./pres_2026_11_04/build/main.pdf)
 
+- 2026/12/07 -- [Revisiting the decoding and fixing bugs](./pres_2026_12_07/build/main.pdf)
+
 
