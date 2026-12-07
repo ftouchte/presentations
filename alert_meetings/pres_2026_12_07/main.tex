@@ -3,6 +3,7 @@
 \usepackage{graphicx}
 \usepackage{tikz}
 \usepackage{xcolor}
+\usepackage[table]{xcolor}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{bm}
@@ -16,6 +17,7 @@
 \usepackage{fontawesome5}
 \usepackage{ulem}
 \usepackage[dvipsnames]{xcolor}
+\usepackage{diagbox}
 
 \usetheme{MyStyle}   % loads beamerthemeMyStyle.sty
 \setlength{\columnsep}{0pt}
@@ -52,7 +54,7 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \title{Revisiting the decoding and \\ fixing bugs}
-\newcommand{\eventname}{AHDC calibration meeting}
+\newcommand{\eventname}{ALERT meeting}
 \author{Felix Touchte Codjo}
 \institute{IJCLab}
 %\date{November 4, 2026}
@@ -75,124 +77,129 @@
         \item In the current state of the reconstruction, we estimate the baseline using the first four samples: (s0+s1+s2+s3)/4
         \item However, when the baseline is not flat
             \begin{itemize}
-                \item the pedestal is slightly higher
-                \item the reconstructed time at 1/2 amplitude is shifted
+                \item the pedestal is slightly higher (dashed blue line)
+                \item this faults the reconstructed time at 1/2 amplitude (dashed blue line; here the dashed green line seems better)
             \end{itemize}
-        \item Moreover, we can lose some hits due the existing cut on the pedestal ($0 \leq \mbox{PED} \leq 350$)
+        \item Moreover, we can lose some hits due the existing CCDB cuts on the pedestal %($0 \leq \mbox{PED} \leq 350$)
+        \item This situation happens pretty often (negative values in the histogram integrated over all waveform types) and is more critical for small signals
     \end{itemize}
     
-    \vspace{0.3cm}
+    \vspace{0.1cm}
+    \centering 
+
+    \includegraphics[width=0.42\linewidth]{figures/issue_with_decreasing_baseline.pdf} 
+    \includegraphics[width=0.42\linewidth]{figures/baseline_slope.pdf} 
+    
+    
+\end{frame}
+
+\begin{frame}{New approach for the decoding}
+
+    \begin{itemize}
+        \item To resolve the issue with decreasing signals, I propose to take the minimum of the signal as the baseline level
+        \begin{enumerate}
+            \item Find the minimum using a parabolic interpolation: it is the baseline
+            \item Subtract the baseline : we get the green curve
+            \item Determine the maximum using a parabolic interpolation
+            \item I compute the time at half amplitude
+        \end{enumerate}
+    \end{itemize}
+    
+    
+    \vspace{0.1cm}
     \centering 
     
-    \begin{minipage}{0.4\linewidth}
+    \includegraphics[width=0.6\linewidth]{figures/new_decoding_approach.pdf} 
+
+\end{frame}
+
+\begin{frame}{How does it work on others signals ?}
+    \begin{itemize}
+        \item 
+    \end{itemize}
+
+    \vspace{0.1cm}
+    \centering 
+
+    \begin{minipage}{0.32\linewidth}
+        \includegraphics[width=\linewidth]{figures/wfType0_flat_baseline.pdf}
+
         \centering
-
-        \includegraphics[width=\linewidth]{figures/missing_signal.pdf} 
-
-        {\footnotesize the missing hit is not circled in magenta}
+        {\footnotesize Flat baseline}
     \end{minipage}
-    \begin{minipage}{0.45\linewidth}
-        \includegraphics[width=\linewidth]{figures/event_display_annotated.pdf} 
+    \begin{minipage}{0.32\linewidth}
+        \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline1.pdf}
+
+        \centering
+        {\footnotesize Increasing baseline: the minimum ADC is not the first bin (the parabolic fit works)}
     \end{minipage}
-    
+    \begin{minipage}{0.32\linewidth}
+        \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline2.pdf} 
+
+        \centering
+        {\footnotesize Increasing baseline: the minimum ADC is the first bin}
+    \end{minipage}
+     
+     
+\end{frame}
+
+\begin{frame}{Results}
+    \begin{itemize}
+        \item Study made on 1 EVIO file of run 22098, 4He at 10.6 GeV
+        \item I counted the number of events with 1 electron and at least 1 track passing the following cuts
+        \item Interpretation
+            \begin{itemize}
+                \item In the best case, we win 224 events and we lose 151
+                \item Most of the time, it's only because the value of the pedestal of one hit pass out the CCDB cuts
+                \item As a next step, I will try to remove this cut and see the outcome
+            \end{itemize}
+
+        \vspace{0.3cm}
+        %\centering 
+
+        \begin{table}
+        \scalebox{0.6}{
+            \renewcommand{\arraystretch}{2}
+            \begin{tabular}{|c|c|c|c|c|c|c|}
+            \hline
+            \diagbox{Cuts}{Stats} & Before (B) & After (A) & \#(A$-$B)/B & A $\cap$ B & A $\setminus$ B & B $\setminus$ A\\
+            \hline
+            nhits $\geq 7$  and chi2 $< 8$ & 555 & 670 & 20.72\%& 337 & 333 & 218\\
+            \hline
+            \rowcolor{green!15} hits on all layers & 342 & 415 & 21.34\% & 191 & 224 & 151 \\
+            \hline
+            hits on all layers and chi2 $< 8$ & 181 & 213 & 17.67\% & 111 & 102 & 70 \\
+            \hline
+            hits on all superlayers & 641 & 726 & 13.26\% & 359 & 367 & 282 \\
+            \hline
+            hits on all superlayers and chi2 $< 8$ &353 & 398 & 12.74\% & 210 & 188 & 143 \\
+            \hline
+            \end{tabular}
+        }
+        \end{table}
+    \end{itemize}
     
 \end{frame}
 
-\begin{frame}{Non-flat baselines}
+
+\begin{frame}{Next steps}
     \begin{itemize}
-        \item The number of signals with a decreasing slope is not negligible
+        \item Look at saturated signals
+            \begin{itemize}
+                \item The relation between the slope and the ADC for type 0 slightly changed
+                \item I also need to redefine the ADC limit
+            \end{itemize}
+        \item Study weird signals
     \end{itemize}
-    
+
     \vspace{0.3cm}
     \centering
-    \includegraphics[width=0.6\linewidth]{figures/hist_baseline_slope.png} 
 
-    {\footnotesize *Here the slope of the baseline is indicated in ADC per bin number}
-    
-\end{frame}
-
-\begin{frame}{Current work}
-
-    \begin{enumerate}
-        \item I find the minimum using a parabolic interpolation: it is the baseline
-        \item I subtract the baseline : we get the green curve
-        \item I determine the maximum using a parabolic interpolation
-        \item I compute the time at half amplitude
-    \end{enumerate}
-    
-    \centering
-    
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/new_baseline_small_amplitude1.pdf} 
-        \includegraphics[width=\linewidth]{figures/new_baseline_small_amplitude2.pdf} 
-
-        {\footnotesize Small}
-    \end{minipage}
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/new_baseline_medium_amplitude1.pdf} 
-        \includegraphics[width=\linewidth]{figures/new_baseline_medium_amplitude2.pdf} 
-
-        {\footnotesize Medium}
-    \end{minipage}
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/new_baseline_big_amplitude1.pdf} 
-        \includegraphics[width=\linewidth]{figures/new_baseline_big_amplitude2.pdf} 
-
-        {\footnotesize Big}
-    \end{minipage}
-
-\end{frame}
-
-\begin{frame}{Other scenarios}
-
-    % \begin{itemize}
-    %     \item Increasing baseline
-    %     \item Baseline when we have a pileup
-    % \end{itemize}
-    
-    \centering
-    
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/flat_baseline.pdf}  
-
-        {\footnotesize Flat baseline (the interpolation is still working)}
-    \end{minipage}
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/incresing_baseline.pdf} 
-
-        {\footnotesize Increasing baseline (the baseline is just the minimum ADC)}
-    \end{minipage}
-    \begin{minipage}{0.32\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/baseline_and_pileup.pdf}  
-
-        {\footnotesize Baseline when we have a pileup (to be checked)}
-    \end{minipage}
-    
-
-\end{frame}
-
-
-
-
-
-\begin{frame}{To be studied}
-
-    \begin{itemize}
-        \item Faire un script pour redresser ces signaux
-    \end{itemize}
-
-    \vspace{0.5cm}
-    \centering
     \includegraphics[width=0.3\linewidth]{figures/irregularity.pdf} 
     \includegraphics[width=0.3\linewidth]{figures/anormal_peak1.pdf}
     \includegraphics[width=0.3\linewidth]{figures/anormal_peak2.pdf}
-
 \end{frame}
+
+
 
 \end{document}
