@@ -1,0 +1,334 @@
+\documentclass[10pt,aspectratio=43]{beamer}
+
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{bm}
+\usetikzlibrary{calc} 
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=red
+}
+\usepackage{fontawesome5}
+\usepackage{ulem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{diagbox}
+
+\usetheme{MyStyle}   % loads beamerthemeMyStyle.sty
+\setlength{\columnsep}{0pt}
+
+\usepackage{listings} % for code rendering
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0,0,0.7}
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{red!70!black},
+    numberstyle=\tiny\color{codegray},
+    backgroundcolor=\color{codebg},
+    numbers=left,
+    numbersep=6pt,
+    frame=single,
+    rulecolor=\color{codegray},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    columns=fullflexible,
+    keepspaces=true,
+    morekeywords={nullptr,constexpr,override,final,auto,std,size_t,uint8_t,uint16_t,uint32_t,int64_t}
+}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\title{Revisiting the decoding and \\ fixing bugs}
+\newcommand{\eventname}{ALERT meeting}
+\author{Felix Touchte Codjo}
+\institute{IJCLab}
+%\date{November 4, 2026}
+\date{\today}
+
+
+\begin{document}
+
+\begin{frame}[plain] % remove header, footer, barre de navigation
+\titlepage
+\end{frame}
+
+%\begin{frame}{Outline}
+%\tableofcontents
+%\end{frame}
+
+
+\begin{frame}{Issue with non-flat baselines}
+    \begin{itemize}
+        \item In the current state of the reconstruction, we estimate the baseline using the first four samples: (s0+s1+s2+s3)/4
+        \item However, when the baseline is not flat
+            \begin{itemize}
+                \item the pedestal is slightly higher (dashed blue line)
+                \item this faults the reconstructed time at 1/2 amplitude (dashed blue line; here the dashed green line seems better)
+            \end{itemize}
+        \item Moreover, we can lose some hits due the existing CCDB cuts on the pedestal %($0 \leq \mbox{PED} \leq 350$)
+        \item This situation happens pretty often (negative values in the histogram integrated over all waveform types) and is more critical for small signals
+    \end{itemize}
+    
+    \vspace{0.1cm}
+    \centering 
+
+    \includegraphics[width=0.42\linewidth]{figures/issue_with_decreasing_baseline.pdf} 
+    \includegraphics[width=0.42\linewidth]{figures/baseline_slope.pdf} 
+    
+    
+\end{frame}
+
+\begin{frame}{New approach for the decoding}
+
+    \begin{itemize}
+        \item To resolve the issue with decreasing signals, I propose to take the minimum of the signal as the baseline level
+        \begin{enumerate}
+            \item Find the minimum using a parabolic interpolation: it is the baseline
+            \item Subtract the baseline : we get the green curve
+            \item Determine the maximum using a parabolic interpolation
+            \item I compute the time at half amplitude
+        \end{enumerate}
+    \end{itemize}
+    
+    
+    \vspace{0.1cm}
+    \centering 
+    
+    \includegraphics[width=0.6\linewidth]{figures/new_decoding_approach.pdf} 
+
+\end{frame}
+
+% \begin{frame}{How does it work on others signals ?}
+%     \begin{itemize}
+%         \item 
+%     \end{itemize}
+
+%     \vspace{0.1cm}
+%     \centering 
+
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_flat_baseline.pdf}
+
+%         \centering
+%         {\footnotesize Flat baseline}
+%     \end{minipage}
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline1.pdf}
+
+%         \centering
+%         {\footnotesize Increasing baseline: the minimum ADC is not the first bin (the parabolic fit works)}
+%     \end{minipage}
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline2.pdf} 
+
+%         \centering
+%         {\footnotesize Increasing baseline: the minimum ADC is the first bin}
+%     \end{minipage}
+     
+     
+% \end{frame}
+
+\begin{frame}{Results}
+    \begin{itemize}
+        \item Study made on 1 EVIO file of run 22098, 4He at 10.6 GeV
+        \item I counted the number of events with 1 electron and at least 1 track passing the following cuts
+        \item B $\setminus$ A are events that we have before the change that we lose after
+        \item Interpretation
+            \begin{itemize}
+                \item pedestal changed ? residual changed ? chi2 changed ?
+                \item Hit recombination at the level of the track finder ? Most often
+            \end{itemize}
+
+        \vspace{0.3cm}
+        %\centering 
+
+        
+    \end{itemize}
+
+    \begin{table}
+    \scalebox{0.6}{
+        \renewcommand{\arraystretch}{2}
+        \begin{tabular}{|p{4cm}|c|c|c|c|c|c|}
+        \hline
+        \diagbox{Cuts}{Stats} & Before (B) & After (A) & \#(A$-$B)/B & A $\cap$ B & A $\setminus$ B & B $\setminus$ A\\
+        \hline
+        \rowcolor{gray!15} hits on all layers & 342 & 415 & 21.34\% & 191 & 224 & 151 \\
+        \hline
+        hits on all layers and $\chi^2 < 8$ & 181 & 213 & 17.67\% & 111 & 102 & 70 \\
+        \hline
+        \rowcolor{gray!15} KF hit cleaning deactivated, hits on all layers & 1944 & 1652 & 17.67\% & 1445 & 499 & 207 \\
+        \hline
+        KF hit cleaning deactivated, hits on all layers and $\chi^2 < 8$ & 193 & 248 & 28.49\% & 114 & 134 & 79 \\
+        \hline
+        \end{tabular}
+    }
+    \end{table}
+    
+\end{frame}
+
+\begin{frame}{Understanding B $\setminus$ A -- PED changed ?}
+    \begin{itemize}
+        \item It happens that the track does not pass the selection criteria because the pedestal of one hit goes out of range of the CCDB cuts
+        \item \textbf{But they are not so frequent} 
+        \item The pedestal distribution before and after are quite similar
+        \item As the change mainly reduces the pedestal value, I can remove the lower limit
+    \end{itemize}
+
+    \vspace{0.2cm}
+
+    \begin{center}
+            \begin{minipage}{0.4\linewidth}
+            \includegraphics[width=\linewidth]{figures/old_adcOffset.png}
+            
+            \centering
+            {\footnotesize Before}
+        \end{minipage}
+        \begin{minipage}{0.4\linewidth}
+            \includegraphics[width=\linewidth]{figures/new_adcOffset.png}
+
+            \centering
+            {\footnotesize After}
+        \end{minipage}
+    \end{center}
+
+
+    {\scriptsize * The peak in the after distribution is due to signals for which I use the first bin to estimate the pedestal as the signal is increasing (I have to figure a new way to deal with them)}
+
+    %{\scriptsize * The second peak in each distribution appears for waveform types $\geq 2$ (missing trailing edge, pileup, $\mbox{ToT} < 300$), decreasing signals, short signals}
+
+\end{frame}
+
+\begin{frame}{Issue with the track finder ? 1/2}
+    \begin{itemize}
+        \item The track we reconstructed before is not found after
+            \begin{itemize}
+                \item We can notice that we lost the first hit in the previous collection of hits
+                \item It is because its PED value changed from 137 ADC to 94.08 ADC
+                \item But is it enough to completely lost the track at the level of the track finder ?
+                \item Instead, the track finder reconstructs an artifact
+            \end{itemize}
+    \end{itemize}
+
+    \vspace{0.2cm}
+
+    \begin{center}
+        \begin{minipage}{0.4\linewidth}
+            \includegraphics[width=\linewidth]{figures/evt72_ped_changed_before.pdf}
+            
+            \centering
+            {\footnotesize Before}
+        \end{minipage}
+        \begin{minipage}{0.4\linewidth}
+            \includegraphics[width=\linewidth]{figures/evt72_ped_changed_after.pdf}
+
+            \centering
+            {\footnotesize After}
+        \end{minipage}
+    \end{center}
+
+    {\scriptsize * All the hits displayed pass the selection cuts (wfType $\leq 2$ and CCDB cuts: $0 < \mbox{calibrated time} < 340$ [ns]; $120 < \mbox{PED} < 350$ [ADC]; $300 < \mbox{ToT} < 750$ [ns])}
+\end{frame}
+
+\begin{frame}{Issue with the track finder ? 2/2}
+
+    \begin{itemize}
+        \item The track finder reconstructs an artifact
+    \end{itemize}
+
+    \vspace{0.2cm}
+    
+    \begin{center}
+        \begin{minipage}{0.5\linewidth}
+            \includegraphics[width=\linewidth]{figures/evt72_ped_changed_before_bank_display.png}
+            
+            \centering
+            {\footnotesize Before}
+        \end{minipage}
+        \begin{minipage}{0.35\linewidth}
+            \includegraphics[width=\linewidth]{figures/evt72_ped_changed_after_bank_display.png}
+
+            \centering
+            {\footnotesize After}
+        \end{minipage}
+    \end{center}
+    
+\end{frame}
+
+\begin{frame}{How to handle increasing baseline ?}
+    \begin{itemize}
+        \item In this case, the global minimum is at the first bin
+        \item We might want to take the pedestal around 180 ns
+        \item Few attempts
+            \begin{itemize}
+                \item Requiring the minimum within 6 bins before maximum peak
+                \item Requiring the minimum within 4 bins before the bin of the maximum slope
+            \end{itemize}
+        \item In each case, I sometimes brake what was already working
+    \end{itemize}
+
+    \begin{center}
+        \includegraphics[width=0.5\linewidth]{figures/wfType0_increasing_baseline2.pdf} 
+    \end{center}
+    
+\end{frame}
+
+\begin{frame}{How to handle increasing baseline ?}
+    \begin{itemize}
+        \item Few attempts
+            \begin{itemize}
+                \item Requiring the minimum within 6 bins before maximum peak
+                \item Requiring the minimum within 4 bins before the bin of the maximum slope
+            \end{itemize}
+        \item In each case, I sometimes brake what was already working
+    \end{itemize}
+
+    \vspace{0.3cm}
+
+    \begin{center}
+        \includegraphics[width=0.4\linewidth]{figures/hisoto_amplitude_over_slope.pdf} 
+        \includegraphics[width=0.4\linewidth]{figures/histo_delta_bins.pdf} 
+    \end{center}
+
+
+    {\scriptsize *Histograms for wfType 0 only}
+    
+\end{frame}
+
+
+\begin{frame}{Next steps}
+    \begin{itemize}
+        \item Submit the pull request as it is
+        \item Look at saturated signals
+            \begin{itemize}
+                \item The relation between the slope and the ADC for type 0 slightly changed
+                \item I also need to redefine the ADC limit
+            \end{itemize}
+        \item Study weird signals
+    \end{itemize}
+
+    \vspace{0.3cm}
+    \centering
+
+    \includegraphics[width=0.3\linewidth]{figures/irregularity.pdf} 
+    \includegraphics[width=0.3\linewidth]{figures/anormal_peak1.pdf}
+    \includegraphics[width=0.3\linewidth]{figures/anormal_peak2.pdf}
+\end{frame}
+
+
+
+\end{document}

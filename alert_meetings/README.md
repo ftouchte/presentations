@@ -29,4 +29,6 @@
 
 - 2026/12/07 -- [Revisiting the decoding and fixing bugs](./pres_2026_12_07/build/main.pdf)
 
+- 2026/12/14 -- [Revisiting the decoding and fixing bugs (understanding B minus A)](./pres_2026_12_14/build/main.pdf)
+
 
