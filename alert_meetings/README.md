@@ -31,4 +31,6 @@
 
 - 2026/12/14 -- [Revisiting the decoding and fixing bugs (understanding B minus A)](./pres_2026_12_14/build/main.pdf)
 
+- 2026/12/16 -- [Update on the AHDC decoding (result of the new CCDB cuts)](./pres_2026_12_16/build/main.pdf)
+
 

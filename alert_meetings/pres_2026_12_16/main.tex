@@ -1,0 +1,233 @@
+\documentclass[10pt,aspectratio=43]{beamer}
+
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{bm}
+\usetikzlibrary{calc} 
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=red
+}
+\usepackage{fontawesome5}
+\usepackage{ulem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{diagbox}
+
+\usetheme{MyStyle}   % loads beamerthemeMyStyle.sty
+\setlength{\columnsep}{0pt}
+
+\usepackage{listings} % for code rendering
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0,0,0.7}
+\definecolor{codebg}{rgb}{0.96,0.96,0.96}
+
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeblue}\bfseries,
+    commentstyle=\color{codegreen}\itshape,
+    stringstyle=\color{red!70!black},
+    numberstyle=\tiny\color{codegray},
+    backgroundcolor=\color{codebg},
+    numbers=left,
+    numbersep=6pt,
+    frame=single,
+    rulecolor=\color{codegray},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    columns=fullflexible,
+    keepspaces=true,
+    morekeywords={nullptr,constexpr,override,final,auto,std,size_t,uint8_t,uint16_t,uint32_t,int64_t}
+}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\title{Update in the AHDC decoding}
+\newcommand{\eventname}{AHDC calibration meeting}
+\author{Felix Touchte Codjo}
+\institute{IJCLab}
+%\date{November 4, 2026}
+\date{\today}
+
+
+\begin{document}
+
+\begin{frame}[plain] % remove header, footer, barre de navigation
+\titlepage
+\end{frame}
+
+%\begin{frame}{Outline}
+%\tableofcontents
+%\end{frame}
+
+
+\begin{frame}{Issue with non-flat baselines}
+    \begin{itemize}
+        \item In the current state of the reconstruction, we estimate the baseline using the first four samples: (s0+s1+s2+s3)/4
+        \item However, when the baseline is not flat
+            \begin{itemize}
+                \item the pedestal is slightly higher (dashed blue line)
+                \item this faults the reconstructed time at 1/2 amplitude (dashed blue line; here the dashed green line seems better)
+            \end{itemize}
+        \item Moreover, we can lose some hits due the existing CCDB cuts on the pedestal %($0 \leq \mbox{PED} \leq 350$)
+        \item This situation happens pretty often (negative values in the histogram integrated over all waveform types) and is more critical for small signals
+    \end{itemize}
+    
+    \vspace{0.1cm}
+    \centering 
+
+    \includegraphics[width=0.42\linewidth]{figures/issue_with_decreasing_baseline.pdf} 
+    \includegraphics[width=0.42\linewidth]{figures/baseline_slope.pdf} 
+    
+    
+\end{frame}
+
+\begin{frame}{New approach for the decoding}
+
+    \begin{itemize}
+        \item To resolve the issue with decreasing signals, I propose to take the minimum of the signal as the baseline level
+        \begin{enumerate}
+            \item Find the minimum using a parabolic interpolation: it is the baseline
+            \item Subtract the baseline : we get the green curve
+            \item Determine the maximum using a parabolic interpolation
+            \item I compute the time at half amplitude
+        \end{enumerate}
+    \end{itemize}
+    
+    
+    \vspace{0.1cm}
+    \centering 
+    
+    \includegraphics[width=0.6\linewidth]{figures/new_decoding_approach.pdf} 
+
+\end{frame}
+
+% \begin{frame}{How does it work on others signals ?}
+%     \begin{itemize}
+%         \item 
+%     \end{itemize}
+
+%     \vspace{0.1cm}
+%     \centering 
+
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_flat_baseline.pdf}
+
+%         \centering
+%         {\footnotesize Flat baseline}
+%     \end{minipage}
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline1.pdf}
+
+%         \centering
+%         {\footnotesize Increasing baseline: the minimum ADC is not the first bin (the parabolic fit works)}
+%     \end{minipage}
+%     \begin{minipage}{0.32\linewidth}
+%         \includegraphics[width=\linewidth]{figures/wfType0_increasing_baseline2.pdf} 
+
+%         \centering
+%         {\footnotesize Increasing baseline: the minimum ADC is the first bin}
+%     \end{minipage}
+     
+     
+% \end{frame}
+
+\begin{frame}{Results}
+    \begin{itemize}
+        \item Test on 1 EVIO file of run 22098, 4He at 10.6 GeV
+        \item Count the number of tracks with hits on all the layers and with $\chi^2 < 8$
+
+        \vspace{0.3cm}
+        %\centering 
+
+        
+    \end{itemize}
+
+    \begin{table}
+    \scalebox{0.6}{
+        \renewcommand{\arraystretch}{2}
+        \begin{tabular}{|c|c|p{10cm}|}
+        \hline
+        %\diagbox{Cuts}{Stats}
+        \textbf{Version} & \textbf{Nb. tracks} & \textbf{Comments} \\
+        \hline
+        v0 & 200 & Coatjava: ped = (s0+s1+s2+s3)/4 \\
+        \hline
+        v2 & 238 & Use the global minimum prior binAdcMax to determine the pedestal; a parabolic interpolation is performed using three points around the minimum and the maximum ADCs\\
+        \hline
+        \rowcolor{blue!10} v2.1 & 288 & Same as v2 with new ccdb cuts: 0 $<$ ped $<$ 400 and 30 $<$ amp $<$ 1e10 \\
+        \hline
+        v3 & 177 & Handle the case binMin = 0, typically for increasing signals; attempts to find the minimum 6 bins before the binAdcMax \\
+        \hline
+        v4 & 275 & If binMin = 0; find the minimum 4 bins before the binSlopeMax \\
+        \hline
+
+        \end{tabular}
+    }
+    \end{table}
+    
+\end{frame}
+
+\begin{frame}{Results -- Histograms}
+    \begin{itemize}
+        \item The pedestal is lower on average
+            \begin{itemize}
+                \item This justifies the update of the CCDB cuts (Before 120 $<$ PED $<$ 350, Now: 0 $<$ PED $<$ 400) \href{https://logbooks.jlab.org/entry/4555344}{https://logbooks.jlab.org/entry/4555344}
+            \end{itemize}
+        \item The leadingEdgeTime is also reduced
+            \begin{itemize}
+                \item This may need a dedicated $t_0$ calibration
+            \end{itemize}
+    \end{itemize}
+
+    \vspace{0.3cm}
+
+    \begin{center}
+        \begin{minipage}{0.45\linewidth}
+            \includegraphics[width=\linewidth]{figures/baseline_comparison.pdf} 
+
+            \centering
+            {\scriptsize Only wfType $\leq 2$}
+        \end{minipage}
+        \begin{minipage}{0.45\linewidth}
+            \includegraphics[width=\linewidth]{figures/leadingEdgeTime_comparison.pdf} 
+
+            %\centering
+            {\scriptsize wfType $\leq 2$; $0 < \mbox{Pedestal} < 400 \mbox{ ADC}$; $\mbox{Amplitude} > 30 \mbox{ ADC}$; $300 < \mbox{ToT} < 750 \mbox{ ns}$}
+        \end{minipage}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Next steps}
+    \begin{itemize}
+        \item Submit the pull request \href{https://github.com/JeffersonLab/coatjava/pull/1625}{\#1625 \faExternalLink*}
+        \item Look at saturated signals
+            \begin{itemize}
+                \item The relation between the slope and the ADC for type 0 slightly changed
+                \item I also need to redefine the ADC limit
+            \end{itemize}
+        \item Study weird signals
+    \end{itemize}
+
+    \vspace{0.3cm}
+    \centering
+
+    \includegraphics[width=0.3\linewidth]{figures/irregularity.pdf} 
+    \includegraphics[width=0.3\linewidth]{figures/anormal_peak1.pdf}
+    \includegraphics[width=0.3\linewidth]{figures/anormal_peak2.pdf}
+\end{frame}
+
+
+
+\end{document}
